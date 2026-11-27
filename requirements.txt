@@ -1,6 +1,10 @@
-ultralytics
-roboflow
-fastapi
-uvicorn[standard]
-opencv-python-headless
-numpy
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+
+torch>=2.0.0
+torchvision>=0.15.0
+ultralytics>=8.0.0
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+opencv-python-headless>=4.8.0
+numpy>=1.24.0

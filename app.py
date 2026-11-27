@@ -17,12 +17,14 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from ultralytics import YOLO
 
-SIGNS_PATH = "signs.pt"      # train.py natijasi
-PERSON_PATH = "yolo11n.pt"   # COCO: 'person' klassi (avtomatik yuklanadi)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+SIGNS_PATH = os.path.join(BASE_DIR, "signs.pt")      # train.py natijasi
+PERSON_PATH = os.path.join(BASE_DIR, "yolo11n.pt")   # COCO: 'person' klassi (avtomatik yuklanadi)
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 IMGSZ = 640
 
 if not os.path.exists(SIGNS_PATH):
-    raise SystemExit("signs.pt topilmadi. Avval `python train.py` ni ishga tushiring.")
+    raise SystemExit(f"{SIGNS_PATH} topilmadi. Avval `python train.py` ni ishga tushiring.")
 
 device = 0 if torch.cuda.is_available() else "cpu"
 half = device != "cpu"
@@ -34,7 +36,7 @@ for m in (signs, person):
     m.predict(_warm, device=device, verbose=False)
 print("Qurilma:", "GPU" if half else "CPU", "| Belgi sinflari:", len(signs.names))
 
-app = FastAPI()
+app = FastAPI(title="Yo'l ko'zi")
 lock = asyncio.Lock()
 
 
@@ -53,7 +55,12 @@ def detect(frame, conf):
 
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(os.path.dirname(__file__), "static", "index.html"))
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 
 @app.websocket("/ws")
@@ -82,8 +89,15 @@ async def ws(sock: WebSocket):
 
 
 if __name__ == "__main__":
-    https = os.path.exists("cert.pem") and os.path.exists("key.pem")
-    print("Manzil:", "https" if https else "http", "://<kompyuter-IP>:8000")
-    uvicorn.run(app, host="0.0.0.0", port=8000,
-                ssl_certfile="cert.pem" if https else None,
-                ssl_keyfile="key.pem" if https else None)
+    port = int(os.environ.get("PORT", 8000))
+    cert_path = os.path.join(BASE_DIR, "cert.pem")
+    key_path = os.path.join(BASE_DIR, "key.pem")
+    https = os.path.exists(cert_path) and os.path.exists(key_path)
+    print(f"Manzil: {'https' if https else 'http'}://0.0.0.0:{port}")
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=port,
+        ssl_certfile=cert_path if https else None,
+        ssl_keyfile=key_path if https else None,
+    )
